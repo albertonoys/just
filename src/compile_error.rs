@@ -45,6 +45,12 @@ impl Display for CompileError<'_> {
           "Argument attribute `value` only valid with `long` or `short`"
         )
       }
+      ConfirmAttributeInvalidDefault { value } => {
+        write!(
+          f,
+          "`default` value for `confirm` attribute must be \"yes\" or \"no\", but got \"{value}\""
+        )
+      }
       ArgumentPatternRegex { .. } => {
         write!(f, "Failed to parse argument pattern")
       }

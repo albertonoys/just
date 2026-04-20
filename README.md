@@ -2338,6 +2338,7 @@ change their behavior.
 | `[arg(ARG, short="S")]`<sup>1.46.0</sup> | recipe | Require values of argument `ARG` to be passed as short `-S` option. |
 | `[arg(ARG, value="VALUE")]`<sup>1.46.0</sup> | recipe | Makes option `ARG` a flag which does not take a value. |
 | `[confirm(PROMPT)]`<sup>1.23.0</sup> | recipe | Require confirmation prior to executing recipe with a custom prompt. |
+| `[confirm(default="yes")]` / `[confirm(default="no")]` | recipe | Require confirmation with a default answer when the user presses Enter. |
 | `[confirm]`<sup>1.17.0</sup> | recipe | Require confirmation prior to executing recipe. |
 | `[default]`<sup>1.43.0</sup> | recipe | Use recipe as module's default recipe. |
 | `[doc(DOC)]`<sup>1.27.0</sup> | module, recipe | Set recipe or module's [documentation comment](#documentation-comments) to `DOC`. |
@@ -2469,6 +2470,27 @@ reference assignments or recipe arguments:
 [confirm("Deploy to " + env + "?")]
 deploy env:
   echo 'Deploying to {{env}}...'
+```
+
+#### Default Confirmation Answer
+
+A default answer for the confirmation prompt can be set with
+`[confirm(default="yes")]` or `[confirm(default="no")]`. When a default is set,
+pressing Enter without typing anything selects the default. The prompt
+displays `[Y/n]` for a `yes` default, or `[y/N]` for a `no` default:
+
+```just
+[confirm(default="yes")]
+delete-all:
+  rm -rf *
+```
+
+The `default` keyword argument can be combined with a custom prompt:
+
+```just
+[confirm("Are you sure?", default="no")]
+delete-everything:
+  rm -rf *
 ```
 
 #### Metadata

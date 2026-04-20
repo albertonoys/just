@@ -793,6 +793,102 @@ fn attribute() {
 }
 
 #[test]
+fn confirm_attribute() {
+  case(
+    "
+      [confirm]
+      foo:
+    ",
+    Module {
+      first: Some("foo"),
+      recipes: [(
+        "foo",
+        Recipe {
+          attributes: [json!({"confirm": null})].into(),
+          name: "foo",
+          namepath: "foo",
+          ..default()
+        },
+      )]
+      .into(),
+      ..default()
+    },
+  );
+}
+
+#[test]
+fn confirm_attribute_with_prompt() {
+  case(
+    r#"
+      [confirm("Are you sure?")]
+      foo:
+    "#,
+    Module {
+      first: Some("foo"),
+      recipes: [(
+        "foo",
+        Recipe {
+          attributes: [json!({"confirm": "Are you sure?"})].into(),
+          name: "foo",
+          namepath: "foo",
+          ..default()
+        },
+      )]
+      .into(),
+      ..default()
+    },
+  );
+}
+
+#[test]
+fn confirm_attribute_with_default() {
+  case(
+    r#"
+      [confirm(default="yes")]
+      foo:
+    "#,
+    Module {
+      first: Some("foo"),
+      recipes: [(
+        "foo",
+        Recipe {
+          attributes: [json!({"confirm": {"default": true, "prompt": null}})].into(),
+          name: "foo",
+          namepath: "foo",
+          ..default()
+        },
+      )]
+      .into(),
+      ..default()
+    },
+  );
+}
+
+#[test]
+fn confirm_attribute_with_prompt_and_default() {
+  case(
+    r#"
+      [confirm("Are you sure?", default="no")]
+      foo:
+    "#,
+    Module {
+      first: Some("foo"),
+      recipes: [(
+        "foo",
+        Recipe {
+          attributes: [json!({"confirm": {"default": false, "prompt": "Are you sure?"}})].into(),
+          name: "foo",
+          namepath: "foo",
+          ..default()
+        },
+      )]
+      .into(),
+      ..default()
+    },
+  );
+}
+
+#[test]
 fn single_metadata_attribute() {
   case(
     "

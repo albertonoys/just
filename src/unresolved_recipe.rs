@@ -46,7 +46,7 @@ impl<'src> UnresolvedRecipe<'src> {
     }
 
     for attribute in &self.attributes {
-      if let Attribute::Confirm(Some(expression)) = attribute {
+      if let Attribute::Confirm { prompt: Some(expression), .. } = attribute {
         Self::resolve_expression(
           assignments,
           expression,

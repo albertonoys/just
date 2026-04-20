@@ -1,6 +1,13 @@
 Changelog
 =========
 
+[Unreleased]
+------------
+
+### Added
+
+- Allow setting a default answer for `[confirm]` with `[confirm(default="yes")]` or `[confirm(default="no")]`
+
 [1.50.0](https://github.com/casey/just/releases/tag/1.50.0) - 2026-04-19
 ------------------------------------------------------------------------
 

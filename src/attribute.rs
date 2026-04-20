@@ -2,10 +2,9 @@ use super::*;
 
 #[allow(clippy::large_enum_variant)]
 #[derive(
-  EnumDiscriminants, PartialEq, Eq, PartialOrd, Ord, Debug, Clone, Serialize, IntoStaticStr,
+  EnumDiscriminants, PartialEq, Eq, PartialOrd, Ord, Debug, Clone, IntoStaticStr,
 )]
 #[strum(serialize_all = "kebab-case")]
-#[serde(rename_all = "kebab-case")]
 #[strum_discriminants(name(AttributeDiscriminant))]
 #[strum_discriminants(derive(EnumString, Ord, PartialOrd))]
 #[strum_discriminants(strum(serialize_all = "kebab-case"))]
@@ -14,14 +13,16 @@ pub(crate) enum Attribute<'src> {
   Arg {
     help: Option<StringLiteral<'src>>,
     long: Option<StringLiteral<'src>>,
-    #[serde(skip)]
     long_key: Option<Token<'src>>,
     name: StringLiteral<'src>,
     pattern: Option<Pattern<'src>>,
     short: Option<StringLiteral<'src>>,
     value: Option<StringLiteral<'src>>,
   },
-  Confirm(Option<Expression<'src>>),
+  Confirm {
+    default: Option<bool>,
+    prompt: Option<Expression<'src>>,
+  },
   Default,
   Doc(Option<StringLiteral<'src>>),
   Dragonfly,
@@ -49,6 +50,10 @@ pub(crate) enum Attribute<'src> {
 
 impl AttributeDiscriminant {
   pub(crate) fn accepts_keyword_arguments(self) -> bool {
+    matches!(self, Self::Arg | Self::Confirm)
+  }
+
+  pub(crate) fn accepts_bare_keywords(self) -> bool {
     matches!(self, Self::Arg)
   }
 
@@ -124,6 +129,28 @@ impl<'src> Attribute<'src> {
     }
 
     if matches!(discriminant, AttributeDiscriminant::Confirm) {
+      let prompt = arguments.into_iter().next().map(|(_, expr)| expr);
+
+      let default = keyword_arguments
+        .remove("default")
+        .map(|(key, literal)| {
+          let literal = literal.ok_or_else(|| {
+            key.error(CompileErrorKind::AttributeKeyMissingValue { key })
+          })?;
+          match literal.cooked.as_ref() {
+            "yes" => Ok(true),
+            "no" => Ok(false),
+            _ => Err(
+              literal
+                .token
+                .error(CompileErrorKind::ConfirmAttributeInvalidDefault {
+                  value: literal.cooked.to_string(),
+                }),
+            ),
+          }
+        })
+        .transpose()?;
+
       if let Some((_name, (keyword, _literal))) = keyword_arguments.into_iter().next() {
         return Err(keyword.error(CompileErrorKind::UnknownAttributeKeyword {
           attribute: name.lexeme(),
@@ -131,9 +158,7 @@ impl<'src> Attribute<'src> {
         }));
       }
 
-      return Ok(Self::Confirm(
-        arguments.into_iter().next().map(|(_, expr)| expr),
-      ));
+      return Ok(Self::Confirm { default, prompt });
     }
 
     let arguments = arguments
@@ -326,7 +351,10 @@ impl Display for Attribute<'_> {
         write!(f, ")")?;
       }
       Self::Android
-      | Self::Confirm(None)
+      | Self::Confirm {
+        default: None,
+        prompt: None,
+      }
       | Self::Default
       | Self::Doc(None)
       | Self::Dragonfly
@@ -345,12 +373,32 @@ impl Display for Attribute<'_> {
       | Self::Script(None)
       | Self::Unix
       | Self::Windows => {}
-      Self::Confirm(Some(argument)) => write!(f, "({argument})")?,
+      Self::Confirm { default, prompt } => {
+        let has_prompt = prompt.is_some();
+        let has_default = default.is_some();
+        if has_prompt || has_default {
+          write!(f, "(")?;
+          if let Some(prompt) = prompt {
+            write!(f, "{prompt}")?;
+            if has_default {
+              write!(f, ", ")?;
+            }
+          }
+          if let Some(default) = default {
+            write!(
+              f,
+              "default=\"{}\"",
+              if *default { "yes" } else { "no" }
+            )?;
+          }
+          write!(f, ")")?;
+        }
+      }
+      Self::Env(key, value) => write!(f, "({key}, {value})")?,
       Self::Doc(Some(argument))
       | Self::Extension(argument)
       | Self::Group(argument)
       | Self::WorkingDirectory(argument) => write!(f, "({argument})")?,
-      Self::Env(key, value) => write!(f, "({key}, {value})")?,
       Self::Metadata(arguments) => {
         write!(f, "(")?;
         for (i, argument) in arguments.iter().enumerate() {
@@ -365,6 +413,101 @@ impl Display for Attribute<'_> {
     }
 
     Ok(())
+  }
+}
+
+impl Serialize for Attribute<'_> {
+  fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+  where
+    S: Serializer,
+  {
+    use serde::ser::SerializeMap;
+
+    match self {
+      Self::Arg {
+        help,
+        long,
+        long_key: _,
+        name,
+        pattern,
+        short,
+        value,
+      } => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry(
+          "arg",
+          &serde_json::json!({
+            "help": help.as_ref().map(|s| &s.cooked),
+            "long": long.as_ref().map(|s| &s.cooked),
+            "name": &name.cooked,
+            "pattern": pattern.as_ref().map(|p| p.original()),
+            "short": short.as_ref().map(|s| &s.cooked),
+            "value": value.as_ref().map(|s| &s.cooked),
+          }),
+        )?;
+        map.end()
+      }
+      Self::Confirm { default, prompt } => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        match default {
+          None => {
+            map.serialize_entry("confirm", prompt)?;
+          }
+          Some(default) => {
+            let prompt_val = prompt
+              .as_ref()
+              .map(|p| serde_json::to_value(p).unwrap());
+            map.serialize_entry(
+              "confirm",
+              &serde_json::json!({
+                "default": default,
+                "prompt": prompt_val,
+              }),
+            )?;
+          }
+        }
+        map.end()
+      }
+      Self::Doc(prompt) => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry("doc", &prompt.as_ref().map(|p| &p.cooked))?;
+        map.end()
+      }
+      Self::Env(key, value) => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry("env", &serde_json::json!([&key.cooked, &value.cooked]))?;
+        map.end()
+      }
+      Self::Extension(ext) => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry("extension", &ext.cooked)?;
+        map.end()
+      }
+      Self::Group(group) => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry("group", &group.cooked)?;
+        map.end()
+      }
+      Self::Metadata(args) => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry(
+          "metadata",
+          &args.iter().map(|a| &a.cooked).collect::<Vec<_>>(),
+        )?;
+        map.end()
+      }
+      Self::Script(interpreter) => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry("script", interpreter)?;
+        map.end()
+      }
+      Self::WorkingDirectory(dir) => {
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry("working-directory", &dir.cooked)?;
+        map.end()
+      }
+      _ => serializer.serialize_str(self.name()),
+    }
   }
 }
 

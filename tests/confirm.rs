@@ -214,3 +214,179 @@ fn confirm_expression_dump() {
     )
     .success();
 }
+
+#[test]
+fn confirm_default_yes_empty_input() {
+  Test::new()
+    .justfile(
+      r#"
+        [confirm(default="yes")]
+        requires_confirmation:
+            echo confirmed
+        "#,
+    )
+    .stderr("Run recipe `requires_confirmation`? [Y/n] echo confirmed\n")
+    .stdout("confirmed\n")
+    .stdin("")
+    .success();
+}
+
+#[test]
+fn confirm_default_no_empty_input() {
+  Test::new()
+    .justfile(
+      r#"
+        [confirm(default="no")]
+        requires_confirmation:
+            echo confirmed
+        "#,
+    )
+    .stderr("Run recipe `requires_confirmation`? [y/N] error: Recipe `requires_confirmation` was not confirmed\n")
+    .stdin("")
+    .failure();
+}
+
+#[test]
+fn confirm_default_yes_explicit_no() {
+  Test::new()
+    .justfile(
+      r#"
+        [confirm(default="yes")]
+        requires_confirmation:
+            echo confirmed
+        "#,
+    )
+    .stderr("Run recipe `requires_confirmation`? [Y/n] error: Recipe `requires_confirmation` was not confirmed\n")
+    .stdin("n")
+    .failure();
+}
+
+#[test]
+fn confirm_default_no_explicit_yes() {
+  Test::new()
+    .justfile(
+      r#"
+        [confirm(default="no")]
+        requires_confirmation:
+            echo confirmed
+        "#,
+    )
+    .stderr("Run recipe `requires_confirmation`? [y/N] echo confirmed\n")
+    .stdout("confirmed\n")
+    .stdin("yes")
+    .success();
+}
+
+#[test]
+fn confirm_with_prompt_and_default_yes() {
+  Test::new()
+    .justfile(
+      r#"
+        [confirm("Are you sure?", default="yes")]
+        requires_confirmation:
+            echo confirmed
+        "#,
+    )
+    .stderr("Are you sure? [Y/n] echo confirmed\n")
+    .stdout("confirmed\n")
+    .stdin("")
+    .success();
+}
+
+#[test]
+fn confirm_invalid_default_value() {
+  Test::new()
+    .justfile(
+      r#"
+        [confirm(default="maybe")]
+        requires_confirmation:
+            echo confirmed
+      "#,
+    )
+    .stderr(
+      r#"
+        error: `default` value for `confirm` attribute must be "yes" or "no", but got "maybe"
+         ——▶ justfile:1:18
+          │
+        1 │ [confirm(default="maybe")]
+          │                  ^^^^^^^
+      "#,
+    )
+    .failure();
+}
+
+#[test]
+fn confirm_default_yes_dump_format() {
+  Test::new()
+    .justfile(
+      r#"
+        [confirm(default="yes")]
+        foo:
+      "#,
+    )
+    .arg("--dump")
+    .stdout("[confirm(default=\"yes\")]\nfoo:\n")
+    .success();
+}
+
+#[test]
+fn confirm_prompt_and_default_dump_format() {
+  Test::new()
+    .justfile(
+      r#"
+        [confirm("Are you sure?", default="no")]
+        foo:
+      "#,
+    )
+    .arg("--dump")
+    .stdout("[confirm(\"Are you sure?\", default=\"no\")]\nfoo:\n")
+    .success();
+}
+
+#[test]
+fn confirm_default_yes_with_yes_flag() {
+  Test::new()
+    .arg("--yes")
+    .justfile(
+      r#"
+        [confirm(default="yes")]
+        requires_confirmation:
+            echo confirmed
+        "#,
+    )
+    .stderr("echo confirmed\n")
+    .stdout("confirmed\n")
+    .success();
+}
+
+#[test]
+fn confirm_default_no_with_yes_flag() {
+  Test::new()
+    .arg("--yes")
+    .justfile(
+      r#"
+        [confirm(default="no")]
+        requires_confirmation:
+            echo confirmed
+        "#,
+    )
+    .stderr("echo confirmed\n")
+    .stdout("confirmed\n")
+    .success();
+}
+
+#[test]
+fn confirm_with_prompt_and_default_with_yes_flag() {
+  Test::new()
+    .arg("--yes")
+    .justfile(
+      r#"
+        [confirm("Are you sure?", default="yes")]
+        requires_confirmation:
+            echo confirmed
+        "#,
+    )
+    .stderr("echo confirmed\n")
+    .stdout("confirmed\n")
+    .success();
+}

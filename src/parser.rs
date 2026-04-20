@@ -1510,6 +1510,8 @@ impl<'run, 'src> Parser<'run, 'src> {
               if discriminant.accepts_keyword_arguments()
                 && self.next_is(Identifier)
                 && !self.next_is_shell_expanded_string()
+                && (self.next_are(&[Identifier, Equals])
+                  || discriminant.accepts_bare_keywords())
               {
                 let key = self.parse_name()?;
 

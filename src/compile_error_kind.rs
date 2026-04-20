@@ -3,6 +3,9 @@ use super::*;
 #[derive(Debug, PartialEq)]
 pub(crate) enum CompileErrorKind<'src> {
   ArgAttributeValueRequiresOption,
+  ConfirmAttributeInvalidDefault {
+    value: String,
+  },
   ArgumentPatternRegex {
     source: regex::Error,
   },

@@ -125,18 +125,29 @@ impl<'src> Recipe<'src> {
   }
 
   pub(crate) fn confirm(&self, evaluator: &mut Evaluator<'src, '_>) -> RunResult<'src, bool> {
-    if let Some(Attribute::Confirm(prompt)) = self.attributes.get(AttributeDiscriminant::Confirm) {
+    if let Some(Attribute::Confirm { prompt, default }) =
+      self.attributes.get(AttributeDiscriminant::Confirm)
+    {
+      let hint = match default {
+        Some(true) => " [Y/n]",
+        Some(false) => " [y/N]",
+        None => "",
+      };
       if let Some(expression) = prompt {
-        eprint!("{} ", evaluator.evaluate_expression(expression)?);
+        eprint!("{}{} ", evaluator.evaluate_expression(expression)?, hint);
       } else {
-        eprint!("Run recipe `{}`? ", self.name);
+        eprint!("Run recipe `{}`?{} ", self.name, hint);
       }
       let mut line = String::new();
       std::io::stdin()
         .read_line(&mut line)
         .map_err(|io_error| Error::GetConfirmation { io_error })?;
       let line = line.trim().to_lowercase();
-      Ok(line == "y" || line == "yes")
+      if line.is_empty() {
+        Ok(default.unwrap_or(false))
+      } else {
+        Ok(line == "y" || line == "yes")
+      }
     } else {
       Ok(true)
     }
